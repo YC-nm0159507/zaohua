@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -62,6 +62,15 @@ a{color:inherit;text-decoration:none}
 .hd-kicker{font-size:11px;letter-spacing:.62em;color:var(--gold);text-indent:.62em}
 .hd-title{font-family:var(--serif);font-size:31px;font-weight:700;letter-spacing:3px;line-height:1.35;margin:8px 0 0}
 .hd-desc{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.7}
+/* 公众号引导条：点一下复制名字，方便去微信搜索 */
+.hd-note{display:flex;align-items:flex-start;gap:6px;margin-top:12px;
+  font-size:12.5px;line-height:1.6;color:#8C6730;letter-spacing:.2px;
+  background:rgba(176,133,68,.09);border:1px solid rgba(176,133,68,.24);
+  border-radius:10px;padding:9px 12px;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:.16s}
+.hd-note:active{background:rgba(176,133,68,.16)}
+.hd-note b{color:#6B552C;font-weight:600}
+.hd-note-ico{flex:0 0 auto;font-size:11px;line-height:1.7;color:var(--gold)}
 
 /* ============ 搜索 ============ */
 .search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:46px;margin-top:18px}
@@ -1299,6 +1308,10 @@ async function viewHome(seq) {
       '<div class="hd-kicker">造化仙府</div>' +
       '<h1 class="hd-title">攻略资料库</h1>' +
       '<p class="hd-desc">活动时间、阵容搭配、仙门玩法，都在这里。内容由成员整理，持续更新。</p>' +
+      '<div class="hd-note" data-act="copy-wechat">' +
+        '<span class="hd-note-ico">◎</span>' +
+        '<span>搜索微信公众号 <b>造化的胖虎</b>，点点关注，下次不迷路</span>' +
+      '</div>' +
       '<div class="hd-fav" data-act="go" data-to="/favs">' +
         '<span class="hd-fav-ico">★</span> 我的收藏' +
         (state.favs.length ? '<span class="hd-fav-n">' + state.favs.length + '</span>' : '') +
@@ -2423,6 +2436,23 @@ async function onDeleteGuide(id) {
 }
 
 /* 复制链接 */
+function copyText(text, okMsg) {
+  var done = function () { toast(okMsg || '已复制'); };
+  var fail = function () { toast('复制失败，请手动复制'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(function () {
+      fallbackCopy(text) ? done() : fail();
+    });
+  } else {
+    fallbackCopy(text) ? done() : fail();
+  }
+}
+
+/* 点公众号引导条：复制名字，用户直接去微信搜 */
+function copyWechat() {
+  copyText('造化的胖虎', '已复制，去微信搜索关注吧');
+}
+
 function copyLink() {
   var url = location.href;
   var done = function () { toast('链接已复制'); };
@@ -2533,6 +2563,10 @@ app.addEventListener('click', function (e) {
     case 'zoom':
       // 有高清地址就加载高清（只有点开时才下载），没有就用当前这张
       openZoom(el.getAttribute('data-full') || el.getAttribute('src'));
+      break;
+
+    case 'copy-wechat':
+      copyWechat();
       break;
 
     case 'copy':
