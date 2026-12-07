@@ -166,7 +166,9 @@ a{color:inherit;text-decoration:none}
 .d-body{margin-top:22px}
 .d-end{margin:38px 0 6px;text-align:center;font-size:11px;color:#B4AE9F;letter-spacing:1.5px}
 /* 站方操作区：只有 owner 登录后才渲染 */
-.owner-tools{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);text-align:right}
+/* 管理按钮：紧跟标题，小尺寸、靠右，不抢正文 */
+.owner-tools{display:flex;justify-content:flex-end;gap:8px;margin:10px 0 2px}
+.owner-tools .btn{font-size:12px;padding:6px 14px;border-radius:15px;line-height:1.4}
 .btn-del{font-size:12.5px;color:#A0552A;border-color:#E6D6B8;background:#FBF6EC;padding:7px 15px;border-radius:16px}
 .btn-del:active{background:#F6EADA}
 
@@ -1614,7 +1616,7 @@ function paintDetail(g) {
         '<span>·</span>' +
         '<span class="tag">' + esc(g.category) + '</span>' +
       '</div>' +
-      '<div class="d-body">' + renderContent(g.content) + '</div>' +
+      // 管理按钮放在标题下面：不用滚到文章最底才能改
       (function () {
         // 编辑：主管理员和成员都能改任何文章
         // 删除：仅主管理员
@@ -1622,10 +1624,11 @@ function paintDetail(g) {
         var canDel = isOwner();
         if (!canEdit && !canDel) return '';
         return '<div class="owner-tools">' +
-          (canEdit ? '<button class="btn" data-act="edit-guide" data-id="' + escAttr(g.id) + '">编辑这篇文章</button>' : '') +
-          (canDel ? '<button class="btn btn-del" data-act="delete-guide" data-id="' + escAttr(g.id) + '">删除这篇文章</button>' : '') +
+          (canEdit ? '<button class="btn" data-act="edit-guide" data-id="' + escAttr(g.id) + '">编辑</button>' : '') +
+          (canDel ? '<button class="btn btn-del" data-act="delete-guide" data-id="' + escAttr(g.id) + '">删除</button>' : '') +
         '</div>';
       })() +
+      '<div class="d-body">' + renderContent(g.content) + '</div>' +
       '<div class="d-end">— 攻略内容由运营者整理，仅供参考 —</div>' +
     '</div>' +
     '<div class="d-actbar">' +
