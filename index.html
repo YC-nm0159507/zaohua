@@ -52,6 +52,17 @@ a{color:inherit;text-decoration:none}
 .loadmore[data-act]:active{color:var(--green)}
 .loadmore::after{content:"";display:block;width:34px;height:1px;background:var(--line);margin:12px auto 0}
 
+/* 页码翻页 */
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:22px 0 10px;padding:10px 4px;border-top:1px solid var(--line)}
+.pg{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;
+  font-size:13px;color:var(--green);background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:7px 14px;cursor:pointer;transition:.16s;
+  -webkit-tap-highlight-color:transparent}
+.pg:active{background:#EFEADF}
+.pg.off{color:#C6C0B4;background:transparent;border-color:transparent;cursor:default}
+.pg-info{flex:1 1 auto;text-align:center;font-size:12.5px;color:var(--sub);letter-spacing:.5px}
+
 /* 收藏页 */
 .fav-item{position:relative}
 .fav-item .item{padding-right:34px}
@@ -329,7 +340,8 @@ var toastEl = document.getElementById('toast');
 var state = {
   keyword: '',
   cat: '全部',
-  guides: [],        // 当前已加载到首页的文章（分页累积）
+  page: 1,           // 当前页码（从 1 开始，每页 PAGE_SIZE 篇）
+  guides: [],        // 当前这一页的文章
   pinned: [],        // 置顶三篇
   total: 0,          // 当前筛选条件下的总数
   hasMore: false,    // 还有没有下一页
@@ -1268,7 +1280,7 @@ function entryHTML() {
   '</div>';
 }
 
-var PAGE_SIZE = 20;          // 每页条数
+var PAGE_SIZE = 10;          // 每页条数（一屏能看完，翻页比无限下拉好找）
 var searchTimer = null;
 
 /* 给首页拍快照：进文章前调用，返回时原样还原列表与滚动位置 */
@@ -1278,6 +1290,7 @@ function saveHomeSnapshot() {
     state.homeSnap = {
       cat: state.cat,
       keyword: state.keyword,
+      page: state.page,
       count: (state.guides || []).length,
       scrollY: window.scrollY || window.pageYOffset || 0,
       html: app.innerHTML,
@@ -1294,6 +1307,7 @@ async function viewHome(seq) {
     state.restoreHome = false;
     state.cat = snap.cat;
     state.keyword = snap.keyword;
+    state.page = snap.page || 1;
     app.innerHTML = snap.html;
     // 等一帧再滚，避免刚换完 DOM 高度还没算好
     requestAnimationFrame(function () {
@@ -1349,7 +1363,8 @@ async function viewHome(seq) {
 async function loadHome(reset, seq) {
   var token = routeSeq;
   state.loading = true;
-  var offset = reset ? 0 : state.guides.length;
+  if (reset) state.page = 1;
+  var offset = (Math.max(1, state.page) - 1) * PAGE_SIZE;
   var showPins = (state.cat === '全部' && !state.keyword);
 
   try {
@@ -1367,14 +1382,9 @@ async function loadHome(reset, seq) {
     if (token !== routeSeq) return;
 
     var res = out[0];
-    if (reset) {
-      state.guides = res.list || [];
-      state.pinned = (out[1] || []).slice(0, 3);
-    } else {
-      var seen = {};
-      state.guides.forEach(function (g) { seen[g.id] = 1; });
-      (res.list || []).forEach(function (g) { if (!seen[g.id]) state.guides.push(g); });
-    }
+    // 一页一换，不再累积（累积会让列表越滚越长，翻不到底）
+    state.guides = res.list || [];
+    if (reset) state.pinned = (out[1] || []).slice(0, 3);
     state.total = res.total == null ? state.guides.length : res.total;
     state.hasMore = !!res.hasMore;
     renderHomeLists();
@@ -1385,6 +1395,22 @@ async function loadHome(reset, seq) {
   } finally {
     if (token === routeSeq) state.loading = false;
   }
+}
+
+/* 翻到第 n 页 */
+function goPage(n) {
+  var pages = Math.max(1, Math.ceil((state.total || 0) / PAGE_SIZE));
+  n = Math.min(Math.max(1, n), pages);
+  if (n === state.page && state.guides.length) return;
+  state.page = n;
+  loadHome(false).then(function () {
+    // 翻页后回到列表开头，不用手动往上拖
+    var anchor = document.getElementById('sec-title');
+    if (anchor) {
+      var y = anchor.getBoundingClientRect().top + window.scrollY - 12;
+      window.scrollTo(0, Math.max(0, y));
+    }
+  });
 }
 
 /* 首页的事件绑定（搜索、分类、连点入口） */
@@ -1505,11 +1531,20 @@ function renderHomeLists() {
 
   var out = state.guides.map(itemHTML).join('');
 
-  if (state.hasMore) {
-    out += '<div class="loadmore" data-act="load-more">' +
-      (state.loading ? '加载中…' : '加载更多（还有 ' + Math.max(0, state.total - state.guides.length) + ' 篇）') +
+  // 页码翻页（每页 10 篇）
+  var pages = Math.max(1, Math.ceil((state.total || state.guides.length) / PAGE_SIZE));
+  if (pages > 1) {
+    var cur = Math.min(Math.max(1, state.page), pages);
+    out += '<div class="pager">' +
+      (cur > 1
+        ? '<span class="pg" data-act="page" data-page="' + (cur - 1) + '">‹ 上一页</span>'
+        : '<span class="pg off">‹ 上一页</span>') +
+      '<span class="pg-info">第 ' + cur + ' / ' + pages + ' 页</span>' +
+      (cur < pages
+        ? '<span class="pg" data-act="page" data-page="' + (cur + 1) + '">下一页 ›</span>'
+        : '<span class="pg off">下一页 ›</span>') +
     '</div>';
-  } else if (state.guides.length >= PAGE_SIZE) {
+  } else if (state.guides.length >= 6) {
     out += '<div class="loadmore">— 已经到底了 —</div>';
   }
 
@@ -2524,10 +2559,14 @@ app.addEventListener('click', function (e) {
       loadHome(true);
       break;
 
-    case 'load-more':
+    case 'page':
       if (state.loading) return;
-      el.textContent = '加载中…';
-      loadHome(false);
+      goPage(parseInt(el.getAttribute('data-page'), 10) || 1);
+      break;
+
+    case 'load-more':   // 老版本残留，保留兼容
+      if (state.loading) return;
+      goPage(state.page + 1);
       break;
 
     case 'unfav':
